@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>水質資料品質概況 Prototype</title>
+  <style>
+    :root { color-scheme: light; --ink:#1d2733; --muted:#667085; --line:#d9e2ec; --bg:#f6f8fb; --card:#ffffff; --accent:#1c7c7d; --soft:#eaf7f4; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Noto Sans TC","Microsoft JhengHei",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:28px clamp(18px,4vw,48px); background:#12343b; color:white; }
+    h1 { margin:0 0 10px; font-size:clamp(26px,4vw,42px); letter-spacing:0; }
+    h2 { margin:0 0 16px; font-size:22px; }
+    h3 { margin:18px 0 10px; font-size:17px; }
+    p { line-height:1.7; }
+    main { padding:24px clamp(14px,3vw,40px) 42px; max-width:1280px; margin:auto; }
+    section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:20px; margin:0 0 18px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+    .notice { background:var(--soft); color:#0f5959; border-left:4px solid var(--accent); padding:10px 12px; margin:12px 0; }
+    .muted { color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .metric { border:1px solid var(--line); border-radius:8px; padding:14px; background:#fbfcfe; }
+    .metric span { display:block; color:var(--muted); font-size:13px; }
+    .metric strong { display:block; font-size:24px; margin-top:8px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th,td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:top; }
+    th { background:#f1f5f9; font-weight:700; }
+    .table-wrap { max-height:360px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+    label { font-weight:700; display:block; margin:8px 0 6px; }
+    select,input[type=range] { width:100%; }
+    textarea { width:100%; min-height:520px; resize:vertical; border:1px solid var(--line); border-radius:8px; padding:12px; line-height:1.6; font-family:inherit; }
+    .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:800px){ .grid,.two { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>水質資料品質概況 Prototype</h1>
+    <p>目前讀取的是 SIMULATED 教學示範資料，不代表正式監測資料。本頁只做資料整理、情境提示、人工覆核草稿，不做正式行政判定。</p>
+  </header>
+  <main>
+    <section>
+      <h2>資料品質儀表板</h2>
+      <div class="grid">
+        <div class="metric"><span>測站數</span><strong id="stationCount">-</strong></div>
+        <div class="metric"><span>月資料筆數</span><strong id="monthlyCount">-</strong></div>
+        <div class="metric"><span>月份範圍</span><strong id="monthRange">-</strong></div>
+      </div>
+      <div class="notice">80% 是 Prototype 示範門檻，不代表正式業務標準。</div>
+      <h3>每個測站的資料完整率</h3>
+      <div class="table-wrap"><table id="completenessTable"></table></div>
+      <h3>主要數值欄位基本範圍</h3>
+      <div class="table-wrap"><table id="rangeTable"></table></div>
+    </section>
+
+    <section>
+      <h2>P75 降雨情境提示區</h2>
+      <div class="notice">P75 為 Prototype 示範門檻，不代表正式業務標準。</div>
+      <div class="metric"><span>全域 P75 rainfall</span><strong id="rainP75">-</strong></div>
+      <div class="table-wrap"><table id="rainfallTable"></table></div>
+    </section>
+
+    <section>
+      <h2>測站優先檢視提示區</h2>
+      <div class="notice">此為 Prototype 示範規則，不代表正式業務評分標準。</div>
+      <div class="table-wrap"><table id="priorityTable"></table></div>
+    </section>
+
+    <section>
+      <h2>涵蓋率與候選站模擬區</h2>
+      <div class="notice">本區為 Prototype 模擬。此模擬僅供人工評估，不代表正式布點建議。</div>
+      <p class="muted">涵蓋定義採用任務卡 06 的 Prototype 設定：格點距離任一測站在選定半徑內，即視為已涵蓋。</p>
+      <div class="two">
+        <div>
+          <label for="radius">Prototype 涵蓋半徑：<span id="radiusLabel">3.0</span> km</label>
+          <input id="radius" type="range" min="1" max="10" step="0.5" value="3" />
+        </div>
+        <div>
+          <label for="candidateSelect">選擇一個候選站</label>
+          <select id="candidateSelect"></select>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="metric"><span>目前示範區域涵蓋率</span><strong id="beforeRate">-</strong></div>
+        <div class="metric"><span>未涵蓋格點數</span><strong id="uncoveredCount">-</strong></div>
+        <div class="metric"><span>高風險但未涵蓋格點</span><strong id="highUncoveredCount">-</strong></div>
+      </div>
+      <h3>Before / After 比較</h3>
+      <div class="table-wrap"><table id="coverageCompare"></table></div>
+      <h3>高風險但未涵蓋格點</h3>
+      <div class="table-wrap"><table id="highUncoveredTable"></table></div>
+    </section>
+
+    <section>
+      <h2>AI 決策報告草稿</h2>
+      <div class="notice">本報告為 Prototype 草稿，僅供人工覆核與討論，不代表正式行政判定。</div>
+      <textarea id="reportDraft" readonly></textarea>
+    </section>
+  </main>
+
+  <script>
+    const paths = {
+      stations: 'data/demo/stations_demo.csv',
+      monthly: 'data/demo/station_monthly_demo.csv',
+      grid: 'data/demo/coverage_grid_demo.csv',
+      candidates: 'data/demo/candidate_sites_demo.csv'
+    };
+    let stations = [], monthly = [], grid = [], candidates = [], priorityRows = [], rainfallP75 = 0, currentSimulation = null;
+
+    function parseCsv(text) {
+      const lines = text.trim().split(/\r?\n/);
+      const headers = lines.shift().split(',');
+      return lines.map(line => {
+        const values = line.split(',');
+        return Object.fromEntries(headers.map((h, i) => [h, values[i]]));
+      });
+    }
+    async function loadCsv(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`Cannot load ${path}`);
+      return parseCsv(await res.text());
+    }
+    function num(v) { const n = Number(v); return Number.isFinite(n) ? n : NaN; }
+    function p75(values) {
+      const xs = values.map(num).filter(Number.isFinite).sort((a,b) => a-b);
+      if (!xs.length) return NaN;
+      const pos = (xs.length - 1) * 0.75;
+      const lo = Math.floor(pos), hi = Math.ceil(pos);
+      return lo === hi ? xs[lo] : xs[lo] + (xs[hi] - xs[lo]) * (pos - lo);
+    }
+    function fmt(n, digits=1) { return Number(n).toFixed(digits); }
+    function pct(n) { return `${(n * 100).toFixed(1)}%`; }
+    function table(id, headers, rows) {
+      document.getElementById(id).innerHTML =
+        `<thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>` +
+        `<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+    }
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371, rad = Math.PI / 180;
+      const p1 = lat1 * rad, p2 = lat2 * rad, dp = (lat2 - lat1) * rad, dl = (lon2 - lon1) * rad;
+      const a = Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    }
+    function isCovered(point, stationList, radius) {
+      return stationList.some(s => haversine(num(point.lat), num(point.lon), num(s.lat), num(s.lon)) <= radius);
+    }
+    function coverage(stationList, radius) {
+      return grid.map(p => ({...p, is_covered: isCovered(p, stationList, radius), coverage_status: isCovered(p, stationList, radius) ? '已涵蓋' : '未涵蓋'}));
+    }
+    function buildPriority() {
+      const sourceP75 = p75(stations.map(s => s.pollution_sources_3km));
+      const monthlySummary = stations.map(s => {
+        const rows = monthly.filter(m => m.station_id === s.station_id);
+        return {
+          station_id: s.station_id,
+          highRainMonths: rows.filter(r => num(r.rainfall_mm) >= rainfallP75).length,
+          demoMarkCount: rows.reduce((sum, r) => sum + (num(r.anomaly_flag_demo) || 0), 0)
+        };
+      });
+      const highRainP75 = p75(monthlySummary.map(r => r.highRainMonths));
+      priorityRows = stations.map(s => {
+        const summary = monthlySummary.find(r => r.station_id === s.station_id);
+        const sourcePoints = num(s.pollution_sources_3km) > sourceP75 ? 2 : 0;
+        const markPoints = summary.demoMarkCount > 0 ? 2 : 0;
+        const completePoints = num(s.data_completeness_pct) < 80 ? 1 : 0;
+        const rainPoints = summary.highRainMonths > highRainP75 ? 1 : 0;
+        const total = sourcePoints + markPoints + completePoints + rainPoints;
+        return {
+          station_id: s.station_id,
+          station_name: s.station_name,
+          total,
+          sources: `周邊來源數 +${sourcePoints}；示範標記次數 +${markPoints}；資料完整率 +${completePoints}；高降雨情境 +${rainPoints}`,
+          label: total >= 4 ? '建議優先檢視' : (total >= 2 ? '維持觀察' : '目前無特別提示'),
+          highRainMonths: summary.highRainMonths
+        };
+      }).sort((a,b) => b.total - a.total || a.station_id.localeCompare(b.station_id));
+    }
+    function renderStaticSections() {
+      const months = monthly.map(m => m.month).sort();
+      document.getElementById('stationCount').textContent = stations.length;
+      document.getElementById('monthlyCount').textContent = monthly.length;
+      document.getElementById('monthRange').textContent = `${months[0]} 至 ${months[months.length - 1]}`;
+      table('completenessTable', ['測站代碼','測站名稱','資料完整率（%）','暫時標示'],
+        stations.slice().sort((a,b)=>a.station_id.localeCompare(b.station_id)).map(s => [s.station_id, s.station_name, s.data_completeness_pct, num(s.data_completeness_pct) < 80 ? '需人工確認' : '未達示範標示條件']));
+      table('rangeTable', ['項目','原始欄位','最小值','最大值','基本範圍'], [
+        ['BOD','bod_mg_l', Math.min(...monthly.map(m=>num(m.bod_mg_l))), Math.max(...monthly.map(m=>num(m.bod_mg_l))), fmt(Math.max(...monthly.map(m=>num(m.bod_mg_l))) - Math.min(...monthly.map(m=>num(m.bod_mg_l))), 2)],
+        ['SS','ss_mg_l', Math.min(...monthly.map(m=>num(m.ss_mg_l))), Math.max(...monthly.map(m=>num(m.ss_mg_l))), fmt(Math.max(...monthly.map(m=>num(m.ss_mg_l))) - Math.min(...monthly.map(m=>num(m.ss_mg_l))), 2)],
+        ['rainfall','rainfall_mm', Math.min(...monthly.map(m=>num(m.rainfall_mm))), Math.max(...monthly.map(m=>num(m.rainfall_mm))), fmt(Math.max(...monthly.map(m=>num(m.rainfall_mm))) - Math.min(...monthly.map(m=>num(m.rainfall_mm))), 2)]
+      ]);
+      rainfallP75 = p75(monthly.map(m => m.rainfall_mm));
+      document.getElementById('rainP75').textContent = `${fmt(rainfallP75)} mm`;
+      table('rainfallTable', ['測站代碼','月份','rainfall','全域 P75 rainfall','情境標示'],
+        monthly.slice().sort((a,b)=>`${a.station_id}${a.month}`.localeCompare(`${b.station_id}${b.month}`))
+          .map(m => [m.station_id, m.month, m.rainfall_mm, fmt(rainfallP75), Number.isNaN(num(m.rainfall_mm)) ? '降雨資料缺值，需人工確認' : (num(m.rainfall_mm) >= rainfallP75 ? '高降雨情境，需人工確認' : '一般降雨情境')]));
+      buildPriority();
+      table('priorityTable', ['測站代碼','測站名稱','總分','分數來源','提示標籤','高降雨情境月份數'],
+        priorityRows.map(r => [r.station_id, r.station_name, r.total, r.sources, r.label, r.highRainMonths]));
+    }
+    function renderCoverage() {
+      const radius = num(document.getElementById('radius').value);
+      document.getElementById('radiusLabel').textContent = radius.toFixed(1);
+      const candidate = candidates.find(c => c.candidate_id === document.getElementById('candidateSelect').value);
+      const before = coverage(stations, radius);
+      const after = coverage([...stations, {station_id:candidate.candidate_id, station_name:candidate.candidate_name, lat:candidate.lat, lon:candidate.lon}], radius);
+      const beforeCount = before.filter(p => p.is_covered).length;
+      const afterCount = after.filter(p => p.is_covered).length;
+      const highUncovered = before.filter(p => !p.is_covered && p.risk_level_demo === '高');
+      const newlyCovered = after.filter((p, i) => p.is_covered && !before[i].is_covered);
+      currentSimulation = {candidate, beforeRate: beforeCount / grid.length, afterRate: afterCount / grid.length, uncoveredCount: grid.length - beforeCount, highUncovered, newlyCovered};
+      document.getElementById('beforeRate').textContent = pct(currentSimulation.beforeRate);
+      document.getElementById('uncoveredCount').textContent = currentSimulation.uncoveredCount;
+      document.getElementById('highUncoveredCount').textContent = highUncovered.length;
+      table('coverageCompare', ['候選站名稱','Before 涵蓋率','After 涵蓋率','模擬後新增涵蓋格點數'], [[candidate.candidate_name, pct(currentSimulation.beforeRate), pct(currentSimulation.afterRate), newlyCovered.length]]);
+      table('highUncoveredTable', ['格點代碼','緯度','經度','示範風險等級','涵蓋狀態'], highUncovered.map(p => [p.point_id, p.lat, p.lon, p.risk_level_demo, p.coverage_status]));
+      renderReport(radius);
+    }
+    function renderReport(radius) {
+      const top = priorityRows.slice(0,3).map(r => `${r.station_id}：${r.total}分，${r.label}`).join('；');
+      const highReviewCount = priorityRows.filter(r => r.label === '建議優先檢視').length;
+      document.getElementById('reportDraft').value = `AI 決策報告草稿
+
+本報告為 Prototype 草稿，僅供人工覆核與討論，不代表正式行政判定。
+
+一、分析範圍
+來源：資料品質儀表板
+本次讀取測站數：${stations.length}
+本次讀取月資料筆數：${monthly.length}
+月份範圍：${monthly.map(m=>m.month).sort()[0]} 至 ${monthly.map(m=>m.month).sort().slice(-1)[0]}
+
+二、資料品質摘要
+來源：資料品質儀表板
+目前頁面顯示每個測站的資料完整率，80% 為 Prototype 示範門檻，不代表正式業務標準。
+
+三、P75 降雨情境摘要
+來源：P75 降雨情境提示區
+全域 P75 rainfall：${fmt(rainfallP75)} mm
+rainfall 大於或等於此數值的月資料，於頁面標示為「高降雨情境，需人工確認」；低於此數值者標示為「一般降雨情境」。
+
+四、優先檢視提示摘要
+來源：測站優先檢視提示區
+提示標籤為「建議優先檢視」的測站數：${highReviewCount}
+目前排序前 3 筆：${top}
+此區分數依 Prototype 示範規則計算，不代表正式業務評分標準。
+
+五、涵蓋率與候選站模擬摘要
+來源：涵蓋率與候選站模擬區
+Prototype 涵蓋半徑：${radius} km
+候選站名稱：${currentSimulation.candidate.candidate_name}
+Before 涵蓋率：${pct(currentSimulation.beforeRate)}
+After 涵蓋率：${pct(currentSimulation.afterRate)}
+未涵蓋格點數：${currentSimulation.uncoveredCount}
+高風險但未涵蓋格點數：${currentSimulation.highUncovered.length}
+模擬後新增涵蓋格點數：${currentSimulation.newlyCovered.length}
+此模擬僅供人工評估，不代表正式布點建議。
+
+六、分析限制
+來源：四個功能區共同限制
+1. 目前資料標示為 SIMULATED，僅供 Prototype 展示。
+2. 80% 與 P75 皆為 Prototype 示範門檻，不代表正式業務標準。
+3. 涵蓋半徑採任務卡的 Prototype 設定，正式定義仍待確認。
+4. 本草稿只整理系統已計算結果，不提供正式行政判定。
+
+七、人工覆核欄位
+覆核人：
+覆核日期：
+覆核意見：
+是否採納：
+後續處理：`;
+    }
+    async function init() {
+      [stations, monthly, grid, candidates] = await Promise.all([loadCsv(paths.stations), loadCsv(paths.monthly), loadCsv(paths.grid), loadCsv(paths.candidates)]);
+      document.getElementById('candidateSelect').innerHTML = candidates.map(c => `<option value="${c.candidate_id}">${c.candidate_id}｜${c.candidate_name}</option>`).join('');
+      renderStaticSections();
+      renderCoverage();
+      document.getElementById('radius').addEventListener('input', renderCoverage);
+      document.getElementById('candidateSelect').addEventListener('change', renderCoverage);
+    }
+    init().catch(err => { document.body.innerHTML = `<main><section><h1>資料載入失敗</h1><p>${err.message}</p></section></main>`; });
+  </script>
+</body>
+</html>
